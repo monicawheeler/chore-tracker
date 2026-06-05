@@ -1,0 +1,41 @@
+{
+    "name": "radical-chores",
+    "version": "1.0.0",
+    "private": true,
+    "description": "A high-contrast, neon-infused, mobile-first chore engine built with **React + Vite**. Inspired by streamlined daily routine tracking, this app trades soft glowing aesthetics for sharp geometric lines, brutalist borders, and dynamic color-shifting intervals.",
+    "homepage": "https://github.com/monicawheeler/chore-tracker#readme",
+    "bugs": {
+        "url": "https://github.com/monicawheeler/chore-tracker/issues"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/monicawheeler/chore-tracker.git"
+    },
+    "license": "ISC",
+    "author": "",
+    "type": "module",
+    "main": "postcss.config.js",
+    "scripts": {
+        "dev": "vite",
+        "build": "vite build",
+        "lint": "eslint . --ext js,jsx --report-unused-disable-directives --max-warnings 0",
+        "preview": "vite preview"
+    },
+    "dependencies": {
+        "react": "^18.3.1",
+        "react-dom": "^18.3.1"
+    },
+    "devDependencies": {
+        "@types/react": "^18.3.3",
+        "@types/react-dom": "^18.3.1",
+        "@vitejs/plugin-react": "^4.3.1",
+        "autoprefixer": "^10.4.19",
+        "eslint": "^8.57.0",
+        "eslint-plugin-react": "^7.34.2",
+        "eslint-plugin-react-hooks": "^4.6.2",
+        "eslint-plugin-react-refresh": "^0.4.7",
+        "postcss": "^8.4.38",
+        "tailwindcss": "^3.4.4",
+        "vite": "^5.3.1"
+    }
+}

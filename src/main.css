@@ -1,0 +1,59 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* 80s Neo-Brutalist Custom Theme Variables */
+:root {
+  --border-thick: 4px solid #000000;
+  --shadow-retro: 6px 6px 0px #000000;
+  --font-display: 'Impact', 'Arial Black', sans-serif;
+}
+
+/* Active Interval Theme Classes */
+.theme-daily {
+  --theme-color: #FF007F; /* Neon Pink */
+  --bg-app: #FFF0F5;
+}
+
+.theme-weekly {
+  --theme-color: #00F5FF; /* Electric Cyan */
+  --bg-app: #E6FAFA;
+}
+
+.theme-monthly {
+  --theme-color: #39FF14; /* Acid Lime */
+  --bg-app: #F5FFF0;
+}
+
+.theme-quarterly {
+  --theme-color: #9D00FF; /* Laser Violet */
+  --bg-app: #F9F2FF;
+}
+
+/* Base App Overrides */
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  background-color: var(--bg-app);
+  color: #000000;
+  transition: background-color 0.2s ease-in-out;
+}
+
+/* Quick Retro Utility Classes */
+.retro-card {
+  border: var(--border-thick);
+  box-shadow: var(--shadow-retro);
+  background: #FFFFFF;
+}
+
+.retro-btn {
+  border: var(--border-thick);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  transition: transform 0.05s ease, box-shadow 0.05s ease;
+}
+
+.retro-btn:active {
+  transform: translate(3px, 3px);
+  box-shadow: 2px 2px 0px #000000;
+}

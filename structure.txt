@@ -1,0 +1,34 @@
+chore-tracker/
+├── .gitignore
+├── index.html
+├── package.json
+├── README.md
+├── vite.config.js              # Or webpack/rsbuild config if preferred
+├── public/
+│   └── favicon.ico
+└── src/
+    ├── main.js                 # App entry point
+    ├── main.css               # Global Tailwind/CSS rules & 80s retro themes
+    ├── assets/
+    │   └── images/             # Drop your Noun Project SVG files here
+    │       ├── toilet.svg
+    │       ├── vacuum.svg
+    │       ├── oven.svg
+    │       └── bed.svg
+    ├── components/             # Reusable UI components
+    │   ├── Layout/
+    │   │   ├── Header.jsx      # Top banner with active interval branding
+    │   │   └── Navigation.jsx  # Fixed retro bottom bar button navigation
+    │   ├── Chores/
+    │   │   ├── ChoreCard.jsx   # Individual high-contrast focus card
+    │   │   └── ChoreList.jsx   # List container for completed/skipped log
+    │   └── Settings/
+    │       ├── CSVManager.jsx  # Handles download/upload/import UI
+    │       └── ChoreEditor.jsx # Modal or view to edit/delete individual chores
+    ├── context/                # Global state provider (if using React)
+    │   └── AppContext.jsx      # Holds chore list state, current interval view
+    ├── hooks/                  # Custom hooks for modular logic
+    │   └── useLocalStorage.js  # Synced state hook for data persistence
+    └── utils/                  # Pure utility functions
+        ├── csvParser.js        # Formats and parses CSV strings
+        └── scheduler.js        # Engine for 2-day grace periods and resets
