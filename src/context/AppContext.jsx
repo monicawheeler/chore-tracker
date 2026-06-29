@@ -42,16 +42,17 @@ export const AppProvider = ({ children }) => {
     const todayStr = new Date().toISOString();
     
     setChores(prevChores => prevChores.map(chore => {
-      if (chore.id !== id) return chore;
+      // Use loose equality comparison to safeguard against string/number mismatches
+      if (chore.id != id) return chore;
 
       let nextDue = null;
       const today = new Date();
 
       if (chore.interval === 'daily') {
-        // Daily resets naturally at midnight
+        // Set explicitly to midnight tonight
         nextDue = new Date(today.setHours(24, 0, 0, 0)).toISOString();
       } else if (chore.interval === 'weekly') {
-        // Calculate based on its structural target day using our scheduler engine
+        // Lock to its structural target day using our scheduler engine
         nextDue = calculateWeeklyDueDate(chore.target_day, null, todayStr).toISOString();
       } else if (chore.interval === 'monthly') {
         nextDue = new Date(today.setDate(today.getDate() + 30)).toISOString();
@@ -75,9 +76,9 @@ export const AppProvider = ({ children }) => {
     const todayStr = new Date().toISOString();
 
     setChores(prevChores => prevChores.map(chore => {
-      if (chore.id !== id) return chore;
+      if (chore.id != id) return chore;
 
-      // Dailies just clear for the rest of the calendar day
+      // Dailies clear for the rest of the calendar day
       if (chore.interval === 'daily') {
         return {
           ...chore,
@@ -92,7 +93,7 @@ export const AppProvider = ({ children }) => {
         return { ...chore, last_skipped: todayStr, next_due: nextDue };
       }
 
-      // Monthly/Quarterly chores simply roll forward exactly 1 calendar day on skip
+      // Monthly/Quarterly chores roll forward exactly 1 calendar day on skip
       const tomorrow = new Date();
       tomorrow.setDate(tomorrow.getDate() + 1);
       return {
