@@ -1,163 +1,183 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
-import { calculateWeeklyDueDate } from '../utils/scheduler';
-import { parseCSV } from '../utils/csvParser';
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { INITIAL_CHORES } from '../data/chores';
+import {
+  getCycleKeyForInterval,
+  isChoreCompleted,
+  isChoreSkipped,
+} from '../utils/scheduler';
 
 const AppContext = createContext();
 
-const SAMPLE_CHORES = [
-  { id: '1', name: 'Scrub Toilets', description: 'Bleach and wipe down bathrooms', interval: 'weekly', target_day: 'Thursday', room: 'Bathroom', icon_keyword: 'toilet', last_completed: null, last_skipped: null, next_due: null },
-  { id: '2', name: 'Vacuum Main Floor', description: 'Run the heavy upright vacuum', interval: 'daily', target_day: '', room: 'Living Room', icon_keyword: 'vacuum', last_completed: null, last_skipped: null, next_due: null },
-  { id: '3', name: 'Deep Clean Oven', description: 'Run self-clean and wipe racks', interval: 'monthly', target_day: '', room: 'Kitchen', icon_keyword: 'oven', last_completed: null, last_skipped: null, next_due: null }
-];
+const STORAGE_KEY = 'calm_chores_v2';
+
+function loadChoresFromStorage() {
+  try {
+    const savedRaw = localStorage.getItem(STORAGE_KEY);
+    if (savedRaw) {
+      const savedMap = JSON.parse(savedRaw);
+      if (savedMap && typeof savedMap === 'object') {
+        return INITIAL_CHORES.map((chore) => {
+          const savedState = savedMap[chore.id];
+          if (!savedState) return { ...chore, completed_cycle: null, skipped_cycle: null, last_completed: null };
+          return {
+            ...chore,
+            completed_cycle: savedState.completed_cycle || null,
+            skipped_cycle: savedState.skipped_cycle || null,
+            last_completed: savedState.last_completed || null,
+          };
+        });
+      }
+    }
+  } catch (err) {
+    console.error('Failed to read chore state from localStorage:', err);
+  }
+  return INITIAL_CHORES.map((chore) => ({
+    ...chore,
+    completed_cycle: null,
+    skipped_cycle: null,
+    last_completed: null,
+  }));
+}
 
 export const AppProvider = ({ children }) => {
-  const [chores, setChores] = useState(() => {
-    const saved = localStorage.getItem('radical_chores');
-    return saved ? JSON.parse(saved) : SAMPLE_CHORES;
-  });
-  
-  const [currentInterval, setCurrentInterval] = useState('daily'); // daily, weekly, monthly, quarterly
-  const skipNextPersist = useRef(true);
-
-  // Persist after user actions only — skip the initial mount write (avoids extra render work in dev)
-  useEffect(() => {
-    if (skipNextPersist.current) {
-      skipNextPersist.current = false;
-      return;
-    }
-    localStorage.setItem('radical_chores', JSON.stringify(chores));
-  }, [chores]);
-
-  // Synchronize CSS body theme class to snap colors instantly on layout view changes
-  useEffect(() => {
-    const body = document.body;
-    body.className = ''; // Reset
-    body.classList.add(`theme-${currentInterval}`);
-  }, [currentInterval]);
-
-  /**
-   * Action: Mark a chore as completed
-   */
-  const completeChore = (id) => {
-    const todayStr = new Date().toISOString();
-    
-    setChores(prevChores => prevChores.map(chore => {
-      // Use loose equality comparison to safeguard against string/number mismatches
-      if (chore.id != id) return chore;
-
-      let nextDue = null;
-      const today = new Date();
-
-      if (chore.interval === 'daily') {
-        // Set explicitly to midnight tonight
-        nextDue = new Date(today.setHours(24, 0, 0, 0)).toISOString();
-      } else if (chore.interval === 'weekly') {
-        // Lock to its structural target day using our scheduler engine
-        nextDue = calculateWeeklyDueDate(chore.target_day, null, todayStr).toISOString();
-      } else if (chore.interval === 'monthly') {
-        nextDue = new Date(today.setDate(today.getDate() + 30)).toISOString();
-      } else if (chore.interval === 'quarterly') {
-        nextDue = new Date(today.setDate(today.getDate() + 90)).toISOString();
-      }
-
-      return {
-        ...chore,
-        last_completed: todayStr,
-        last_skipped: null, // Clear out skipped tracking on a successful complete
-        next_due: nextDue
-      };
-    }));
-  };
-
-  /**
-   * Action: Skip a chore ("Not feeling it")
-   */
-  const skipChore = (id) => {
-    const todayStr = new Date().toISOString();
-
-    setChores(prevChores => prevChores.map(chore => {
-      if (chore.id != id) return chore;
-
-      // Dailies clear for the rest of the calendar day
-      if (chore.interval === 'daily') {
-        return {
-          ...chore,
-          last_skipped: todayStr,
-          next_due: new Date(new Date().setHours(24, 0, 0, 0)).toISOString()
-        };
-      }
-
-      // Weekly chores evaluate the 2-day limit cap rules dynamically via our scheduler helper
-      if (chore.interval === 'weekly') {
-        const nextDue = calculateWeeklyDueDate(chore.target_day, todayStr, chore.last_completed).toISOString();
-        return { ...chore, last_skipped: todayStr, next_due: nextDue };
-      }
-
-      // Monthly/Quarterly chores roll forward exactly 1 calendar day on skip
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      return {
-        ...chore,
-        last_skipped: todayStr,
-        next_due: tomorrow.toISOString()
-      };
-    }));
-  };
-
-  /**
-   * Action: Handle CSV Bulk Import Mapping
-   */
-  const importFromCSV = (csvText) => {
+  const [chores, setChores] = useState(loadChoresFromStorage);
+  const [activeView, setActiveView] = useState('today'); // 'today' | 'weekly' | 'monthly'
+  const [hideCompleted, setHideCompleted] = useState(() => {
     try {
-      const parsed = parseCSV(csvText);
-      // Format incoming rows cleanly to match state schema model structural values
-      const formatted = parsed.map(item => ({
-        id: item.id || crypto.randomUUID(),
-        name: item.name,
-        description: item.description,
-        interval: item.interval.toLowerCase(),
-        target_day: item.target_day,
-        room: item.room,
-        icon_keyword: item.icon_keyword || 'default',
-        last_completed: null,
-        last_skipped: null,
-        next_due: null
-      }));
-      setChores(formatted);
-      return true;
-    } catch (err) {
-      console.error("Failed to parse your custom imported spreadsheet CSV structure", err);
+      return localStorage.getItem('calm_chores_hide_completed') === 'true';
+    } catch {
       return false;
     }
+  });
+
+  // Save compact completion state map keyed by chore ID
+  useEffect(() => {
+    try {
+      const stateMap = {};
+      for (const c of chores) {
+        if (c.completed_cycle || c.skipped_cycle || c.last_completed) {
+          stateMap[c.id] = {
+            completed_cycle: c.completed_cycle,
+            skipped_cycle: c.skipped_cycle,
+            last_completed: c.last_completed,
+          };
+        }
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(stateMap));
+    } catch (err) {
+      console.error('Failed to persist chore state:', err);
+    }
+  }, [chores]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('calm_chores_hide_completed', String(hideCompleted));
+    } catch {
+      // ignore storage errors
+    }
+  }, [hideCompleted]);
+
+  /**
+   * Toggle completion for a chore in its current cycle (day, week, or month).
+   */
+  const toggleChore = (id) => {
+    const now = new Date();
+    const nowIso = now.toISOString();
+
+    setChores((prev) =>
+      prev.map((chore) => {
+        if (chore.id !== id) return chore;
+        const currentlyDone = isChoreCompleted(chore, now);
+        const cycleKey = getCycleKeyForInterval(chore.interval, now);
+
+        if (currentlyDone) {
+          return {
+            ...chore,
+            completed_cycle: null,
+            last_completed: null,
+          };
+        }
+
+        return {
+          ...chore,
+          completed_cycle: cycleKey,
+          skipped_cycle: null,
+          last_completed: nowIso,
+        };
+      })
+    );
   };
 
   /**
-   * Action: Basic CRUD manipulations for the individual settings view list
+   * Toggle skip state for a chore in its current cycle ("pass for now").
    */
-  const updateChore = (updatedChore) => {
-    setChores(prev => prev.map(c => c.id === updatedChore.id ? updatedChore : c));
+  const toggleSkipChore = (id) => {
+    const now = new Date();
+    setChores((prev) =>
+      prev.map((chore) => {
+        if (chore.id !== id) return chore;
+        const currentlySkipped = isChoreSkipped(chore, now);
+        const cycleKey = getCycleKeyForInterval(chore.interval, now);
+
+        return {
+          ...chore,
+          skipped_cycle: currentlySkipped ? null : cycleKey,
+          completed_cycle: currentlySkipped ? chore.completed_cycle : null,
+        };
+      })
+    );
   };
 
-  const deleteChore = (id) => {
-    setChores(prev => prev.filter(c => c.id !== id));
+  /**
+   * Skip multiple chores at once (e.g. "Skip earlier missed tasks for this week").
+   */
+  const skipChoresBatch = (ids) => {
+    const now = new Date();
+    const idSet = new Set(ids);
+    setChores((prev) =>
+      prev.map((chore) => {
+        if (!idSet.has(chore.id)) return chore;
+        const cycleKey = getCycleKeyForInterval(chore.interval, now);
+        return {
+          ...chore,
+          skipped_cycle: cycleKey,
+          completed_cycle: null,
+        };
+      })
+    );
   };
 
-  const addChore = (newChore) => {
-    setChores(prev => [...prev, { ...newChore, id: crypto.randomUUID() }]);
+  /**
+   * Reset completion/skip state for an interval ('daily', 'weekly', 'monthly')
+   */
+  const resetIntervalProgress = (interval) => {
+    setChores((prev) =>
+      prev.map((chore) => {
+        if (chore.interval !== interval) return chore;
+        return {
+          ...chore,
+          completed_cycle: null,
+          skipped_cycle: null,
+          last_completed: null,
+        };
+      })
+    );
   };
 
   return (
-    <AppContext.Provider value={{
-      chores,
-      currentInterval,
-      setCurrentInterval,
-      completeChore,
-      skipChore,
-      importFromCSV,
-      updateChore,
-      deleteChore,
-      addChore
-    }}>
+    <AppContext.Provider
+      value={{
+        chores,
+        activeView,
+        setActiveView,
+        hideCompleted,
+        setHideCompleted,
+        toggleChore,
+        toggleSkipChore,
+        skipChoresBatch,
+        resetIntervalProgress,
+      }}
+    >
       {children}
     </AppContext.Provider>
   );

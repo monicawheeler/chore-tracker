@@ -1,75 +1,149 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { getChoreIconUrl } from '../../utils/choreIcons';
+import {
+  isChoreCompleted,
+  isChoreSkipped,
+  formatShortDate,
+} from '../../utils/scheduler';
 
-export const ChoreCard = ({ chore }) => {
-  const { completeChore, skipChore } = useApp();
-  const { id, name, description, room, target_day, icon_keyword } = chore;
+export const ChoreCard = ({ chore, showDayBadge = false, isGetAhead = false }) => {
+  const { toggleChore, toggleSkipChore } = useApp();
+  const { id, name, room, target_day, interval, icon_keyword, last_completed } = chore;
+
+  const completed = isChoreCompleted(chore);
+  const skipped = isChoreSkipped(chore);
   const iconSrc = getChoreIconUrl(icon_keyword);
+  const completedDateLabel = interval === 'monthly' && completed ? formatShortDate(last_completed) : '';
 
   return (
-    <div className="retro-card w-full max-w-md mx-auto p-6 flex flex-col justify-between min-h-[280px] my-4 transition-transform">
-      
-      {/* Top Meta Area */}
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex-1">
-          {/* Room & Day Tags */}
-          <div className="flex flex-wrap gap-2 mb-2">
-            <span className="text-xs font-black uppercase tracking-wider bg-black text-white px-2 py-0.5 border border-black">
-              {room || 'HOUSE'}
-            </span>
-            {target_day && (
-              <span className="text-xs font-black uppercase tracking-wider bg-white text-black px-2 py-0.5 border-2 border-black">
-                🗓️ {target_day}
-              </span>
-            )}
-          </div>
-          
-          {/* Chore Main Typography */}
-          <h3 className="text-2xl font-black uppercase tracking-tight text-black leading-none mb-1">
-            {name}
-          </h3>
-          <p className="text-sm font-medium text-gray-700 leading-tight">
-            {description}
-          </p>
-        </div>
+    <div
+      onClick={() => toggleChore(id)}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          toggleChore(id);
+        }
+      }}
+      aria-pressed={completed}
+      className={`group relative flex items-center gap-3.5 px-4 py-3.5 rounded-xl border transition-all duration-150 cursor-pointer select-none ${
+        completed
+          ? 'bg-emerald-50/40 border-emerald-200/70 text-slate-400'
+          : skipped
+          ? 'bg-slate-50/70 border-slate-200/70 opacity-60'
+          : 'bg-white border-slate-200/90 hover:border-slate-300 shadow-[0_1px_2px_rgba(15,23,42,0.03)] active:scale-[0.995]'
+      }`}
+    >
+      {/* Checkbox Circle */}
+      <div
+        className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-all duration-150 ${
+          completed
+            ? 'bg-emerald-600 border-2 border-emerald-600 text-white shadow-sm'
+            : skipped
+            ? 'border-2 border-dashed border-slate-300 bg-white text-slate-400'
+            : 'border-2 border-slate-300 bg-white group-hover:border-emerald-500'
+        }`}
+        aria-hidden="true"
+      >
+        {completed && (
+          <svg className="w-3.5 h-3.5 stroke-[2.5]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+        )}
+        {!completed && skipped && (
+          <span className="text-[10px] font-semibold leading-none">–</span>
+        )}
+      </div>
 
-        <div
-          className="w-16 h-16 border-4 border-black bg-white flex items-center justify-center shrink-0 p-2 shadow-[3px_3px_0px_#000000]"
-          aria-hidden
+      {/* Main Content */}
+      <div className="flex-1 min-w-0">
+        <p
+          className={`text-[15px] leading-snug font-medium transition-colors ${
+            completed
+              ? 'line-through text-slate-400'
+              : skipped
+              ? 'line-through text-slate-400'
+              : 'text-slate-800'
+          }`}
         >
-          <img
-            src={iconSrc}
-            alt=""
-            className="w-full h-full object-contain"
-          />
+          {name}
+        </p>
+
+        {/* Subtle Metadata Pills */}
+        <div className="flex flex-wrap items-center gap-1.5 mt-1">
+          {room && (
+            <span
+              className={`inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded-md ${
+                completed
+                  ? 'bg-emerald-100/50 text-emerald-700/70'
+                  : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              {room}
+            </span>
+          )}
+
+          {showDayBadge && target_day && (
+            <span className="inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700">
+              {target_day}
+            </span>
+          )}
+
+          {completed && isGetAhead && (
+            <span className="inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded-md bg-emerald-100/80 text-emerald-800">
+              Done ahead
+            </span>
+          )}
+
+          {completedDateLabel && (
+            <span className="inline-flex items-center text-[11px] font-medium text-emerald-700">
+              Done {completedDateLabel}
+            </span>
+          )}
+
+          {skipped && !completed && (
+            <span className="inline-flex items-center text-[11px] font-medium text-slate-500">
+              Skipped for now
+            </span>
+          )}
         </div>
       </div>
 
-      {/* Decorative Divider Line */}
-      <hr className="border-t-4 border-black my-4 border-dashed" />
+      {/* Right Side: Pass/Skip Button + Soft Chore Icon */}
+      <div className="flex items-center gap-2 shrink-0">
+        {!completed && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleSkipChore(id);
+            }}
+            className={`px-2 py-1 rounded-md text-[11px] font-medium transition-colors ${
+              skipped
+                ? 'bg-slate-200/80 text-slate-700 hover:bg-slate-300/70'
+                : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100 opacity-0 group-hover:opacity-100 focus:opacity-100 sm:opacity-100'
+            }`}
+            title={skipped ? 'Restore task' : 'Skip for this cycle'}
+            aria-label={skipped ? `Restore ${name}` : `Skip ${name} for now`}
+          >
+            {skipped ? 'Undo' : 'Skip'}
+          </button>
+        )}
 
-      {/* Action Footprint */}
-      <div className="flex gap-4 items-center justify-between">
-        
-        {/* Skip Trigger */}
-        <button 
-          onClick={() => skipChore(id)}
-          className="retro-btn px-4 py-2 text-xs bg-white text-black hover:bg-gray-100 flex items-center gap-1 active:bg-gray-200"
-          aria-label={`Skip ${name} for now`}
+        <div
+          className={`w-9 h-9 rounded-lg flex items-center justify-center p-1.5 transition-opacity ${
+            completed
+              ? 'bg-emerald-100/40 opacity-40'
+              : skipped
+              ? 'bg-slate-100 opacity-35'
+              : 'bg-slate-100/90 opacity-80 group-hover:opacity-100'
+          }`}
+          aria-hidden="true"
         >
-          ✕ NOT FEELING IT
-        </button>
-
-        {/* Complete Trigger */}
-        <button 
-          onClick={() => completeChore(id)}
-          className="retro-btn px-6 py-2 text-sm bg-black text-white hover:bg-gray-900 shadow-[4px_4px_0px_var(--theme-color)] flex items-center gap-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-[2px_2px_0px_var(--theme-color)]"
-          aria-label={`Mark ${name} as completed`}
-        >
-          ✓ DONE
-        </button>
-
+          <img src={iconSrc} alt="" className="w-full h-full object-contain" />
+        </div>
       </div>
     </div>
   );

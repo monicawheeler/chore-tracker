@@ -1,63 +1,105 @@
 /**
- * Utility functions to process chore state logic based on completion history.
+ * Local-timezone-safe date and cycle helpers for Daily, Weekly, and Monthly chores.
  */
+
+const DAYS_OF_WEEK = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
 
 /**
- * Whether a chore should appear on the active stack (not completed/skipped until next_due).
- * @param {object} chore
- * @returns {boolean}
+ * Formats a Date into local YYYY-MM-DD (avoids UTC shift from toISOString).
  */
-export function isChoreDue(chore) {
-  if (!chore?.next_due) return true;
-
-  const due = new Date(chore.next_due);
-  if (Number.isNaN(due.getTime())) return true;
-
-  return new Date() >= due;
+export function getLocalDayKey(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 /**
- * Calculates the next due date for a weekly chore with a 2-day skip cap.
- * @param {string} targetDay - e.g., "Thursday"
- * @param {string} lastSkippedDate - ISO String or null
- * @param {string} lastCompletedDate - ISO String or null
- * @returns {Date} The calculated next due date
+ * Formats a Date into the local Sunday-start week key (YYYY-MM-DD of that week's Sunday).
+ * Using Sunday–Saturday means Sunday acts as the fresh start / prep day for Mon–Sat tasks,
+ * and anything checked off early on Sunday stays completed through Saturday.
  */
-export function calculateWeeklyDueDate(targetDay, lastSkippedDate, lastCompletedDate) {
-    const today = new Date();
-    let target = getNextDayOfWeek(today, targetDay);
-  
-    // If it was skipped, determine if it falls within the 2-day grace period
-    if (lastSkippedDate) {
-      const skipped = new Date(lastSkippedDate);
-      const daysSinceSkip = Math.floor((today - skipped) / (1000 * 60 * 60 * 24));
-  
-      if (daysSinceSkip > 0 && daysSinceSkip <= 2) {
-        // Roll it over to today
-        return today;
-      } else if (daysSinceSkip > 2) {
-        // Exceeded 2 days: Reset schedule to the next standard weekly cycle occurrence
-        return target;
-      }
+export function getLocalWeekKey(date = new Date()) {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const dayOfWeek = d.getDay(); // 0 = Sunday .. 6 = Saturday
+  d.setDate(d.getDate() - dayOfWeek);
+  return getLocalDayKey(d);
+}
+
+/**
+ * Formats a Date into local YYYY-MM for monthly chores.
+ */
+export function getLocalMonthKey(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  return `${year}-${month}`;
+}
+
+/**
+ * Returns the active cycle key for a given chore interval.
+ */
+export function getCycleKeyForInterval(interval, date = new Date()) {
+  if (interval === 'daily') return getLocalDayKey(date);
+  if (interval === 'weekly') return getLocalWeekKey(date);
+  if (interval === 'monthly') return getLocalMonthKey(date);
+  return getLocalDayKey(date);
+}
+
+/**
+ * Checks whether a chore is completed for its current active cycle (day, week, or month).
+ */
+export function isChoreCompleted(chore, now = new Date()) {
+  if (!chore) return false;
+  const activeKey = getCycleKeyForInterval(chore.interval, now);
+  if (chore.completed_cycle === activeKey) return true;
+
+  // Backwards compatibility if last_completed ISO timestamp exists from older state
+  if (chore.last_completed) {
+    const completedDate = new Date(chore.last_completed);
+    if (!Number.isNaN(completedDate.getTime())) {
+      return getCycleKeyForInterval(chore.interval, completedDate) === activeKey;
     }
-  
-    return target;
   }
-  
-  /**
-   * Helper to find the next structural day of the week
-   */
-  function getNextDayOfWeek(date, dayName) {
-    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    const resultDate = new Date(date.getTime());
-    resultDate.setHours(0, 0, 0, 0);
-    
-    const targetDayNum = days.indexOf(dayName);
-    const currentDayNum = resultDate.getDay();
-    
-    let daysToAdd = targetDayNum - currentDayNum;
-    if (daysToAdd <= 0) daysToAdd += 7;
-    
-    resultDate.setDate(resultDate.getDate() + daysToAdd);
-    return resultDate;
-  }
+  return false;
+}
+
+/**
+ * Checks whether a chore was skipped for its current active cycle.
+ */
+export function isChoreSkipped(chore, now = new Date()) {
+  if (!chore) return false;
+  const activeKey = getCycleKeyForInterval(chore.interval, now);
+  return chore.skipped_cycle === activeKey;
+}
+
+/**
+ * Returns today's day name (e.g. "Monday").
+ */
+export function getCurrentDayName(date = new Date()) {
+  return DAYS_OF_WEEK[date.getDay()];
+}
+
+/**
+ * Returns the numeric index (0 = Sunday .. 6 = Saturday) for a day name.
+ */
+export function getDayIndex(dayName) {
+  return DAYS_OF_WEEK.indexOf(dayName);
+}
+
+/**
+ * Formats a short friendly date like "Nov 15" from an ISO timestamp.
+ */
+export function formatShortDate(isoString) {
+  if (!isoString) return '';
+  const d = new Date(isoString);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
